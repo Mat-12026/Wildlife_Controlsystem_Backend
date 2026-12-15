@@ -17,10 +17,23 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
+from WLA.views import (
+    servicios_parciales,
+    tarifas_v1_redirect,
+    reservas_activas_redirect,
+    servicios_cacheados,
+    clientes_v1_redirect,
+)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('WLA.urls')),
     path('login/', auth_views.LoginView.as_view(template_name='WLA/login.html'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
+    path('api/servicios/parcial/', servicios_parciales, name='servicios-parciales'),
+    path('api/servicios/parcial/', servicios_parciales, name='servicios-parciales'),
+    path('api/servicios/cache/', servicios_cacheados, name='servicios-cache'),
+    path('api/tarifas-v1/', tarifas_v1_redirect, name='tarifas-v1'),
+    path('api/reservas-activas/', reservas_activas_redirect, name='reservas-activas'),
+    path('api/clientes-v1/', clientes_v1_redirect, name='clientes-v1'),
 ]

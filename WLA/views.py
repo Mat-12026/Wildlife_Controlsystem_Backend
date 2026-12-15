@@ -316,6 +316,61 @@ def consultar_patente_chile(request, patente):
         'mensaje': 'No se encontraron datos automáticos para esta patente. Puedes ingresar marca, modelo y año manualmente.'
     }, status=status.HTTP_200_OK)
 
+@api_view(['GET'])
+def servicios_parciales(request):
+    total = Tarifa.objects.count()
+    parcial = Tarifa.objects.all()[:3]
+    serializer = TarifaSerializer(parcial, many=True)
+    fin = max(0, len(parcial) - 1)
+
+    return Response(
+        serializer.data,
+        status=status.HTTP_206_PARTIAL_CONTENT,
+        headers={'Content-Range': f'items 0-{fin}/{total}'}
+    )
+
+@api_view(['GET'])
+def tarifas_v1_redirect(request):
+    return Response(
+        {"detalle": "Recurso movido permanentemente a /api/servicios/"},
+        status=status.HTTP_301_MOVED_PERMANENTLY,
+        headers={"Location": "/api/servicios/"}
+    )
+
+
+# 302 Found: redirección temporal hacia la gestión de reservas
+@api_view(['GET'])
+def reservas_activas_redirect(request):
+    return Response(
+        {"detalle": "Redirección temporal hacia /api/manage/reservas/"},
+        status=status.HTTP_302_FOUND,
+        headers={"Location": "/api/manage/reservas/"}
+    )
+
+
+# 304 Not Modified: validación de caché condicional mediante ETag
+@api_view(['GET'])
+def servicios_cacheados(request):
+    ultimo = Tarifa.objects.order_by('-id').first()
+    total = Tarifa.objects.count()
+    etag = f'"tarifas-{total}-{ultimo.id if ultimo else 0}"'
+
+    if request.headers.get('If-None-Match') == etag:
+        return Response(status=status.HTTP_304_NOT_MODIFIED, headers={'ETag': etag})
+
+    tarifas = Tarifa.objects.all()
+    serializer = TarifaSerializer(tarifas, many=True)
+    return Response(serializer.data, headers={'ETag': etag})
+
+
+# 307 Temporary Redirect: redirección temporal preservando el método POST y su Body JSON
+@api_view(['POST'])
+def clientes_v1_redirect(request):
+    return Response(
+        {"detalle": "Endpoint v1 deprecado. Repita el POST en /api/manage/clientes/"},
+        status=status.HTTP_307_TEMPORARY_REDIRECT,
+        headers={"Location": "/api/manage/clientes/"}
+    )
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
