@@ -9,6 +9,7 @@ router.register(r'manage/conductores', views.ConductorViewSet, basename='manage-
 router.register(r'manage/clientes', views.ClienteViewSet, basename='manage-clientes')
 router.register(r'manage/reservas', views.SolicitudReservaViewSet, basename='manage-reservas')
 router.register(r'manage/asignaciones', views.ReservaOperativaViewSet, basename='manage-asignaciones')
+router.register(r'manage/usuarios', views.UsuarioViewSet, basename='manage-usuarios')
 
 urlpatterns = [
     # --- CRUD API REST PARA DASHBOARD REACT ---
@@ -29,29 +30,29 @@ urlpatterns = [
     # --- INICIO / DASHBOARD ---
     path('', views.menu_principal, name='menu_principal'),
     path('menu/', views.menu_principal, name='menu_principal'),
-    
+
     # --- MÓDULO TARIFAS ---
     path('tarifas/', views.lista_tarifas, name='lista_tarifas'),
     path('tarifas/crear/', views.crear_tarifa, name='crear_tarifa'),
     path('tarifas/editar/<int:pk>/', views.editar_tarifa, name='editar_tarifa'),
     path('tarifas/eliminar/<int:pk>/', views.eliminar_tarifa, name='eliminar_tarifa'),
-    
+
     # --- MÓDULO CONDUCTORES ---
     path('conductores/', views.lista_conductores, name='lista_conductores'),
     path('conductores/crear/', views.crear_conductor, name='crear_conductor'),
     path('conductores/editar/<int:pk>/', views.editar_conductor, name='editar_conductor'),
     path('conductores/eliminar/<int:pk>/', views.eliminar_conductor, name='eliminar_conductor'),
-    
+
     # --- MÓDULO FLOTA ---
     path('flota/', views.lista_flota, name='lista_flota'),
     path('flota/crear/', views.crear_vehiculo, name='crear_vehiculo'),
     path('flota/editar/<int:pk>/', views.editar_vehiculo, name='editar_vehiculo'),
     path('flota/eliminar/<int:pk>/', views.eliminar_vehiculo, name='eliminar_vehiculo'),
-    
+
     # --- MÓDULO RESERVAS ---
     path('reservas/', views.lista_reservas, name='lista_reservas'),
     path('reservas/asignar/<int:pk>/', views.editar_operacion, name='editar_operacion'),
-    
+
     # --- MÓDULO CLIENTES ---
     path('clientes/', views.lista_clientes, name='lista_clientes'),
     path('clientes/crear/', views.crear_cliente, name='crear_cliente'),

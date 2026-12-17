@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, permission_required
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, get_user_model
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import AllowAny
@@ -17,13 +17,16 @@ from rest_framework import status, viewsets
 from .models import Tarifa, Conductor, Vehiculo, SolicitudReserva, ReservaOperativa, Cliente
 from .forms import TarifaForm, ConductorForm, VehiculoForm, AsignarReservaForm, ClienteForm
 from .serializers import (
-    SolicitudReservaSerializer, 
-    ClienteSerializer, 
-    TarifaSerializer, 
-    VehiculoSerializer, 
-    ConductorSerializer, 
-    ReservaOperativaSerializer
+    SolicitudReservaSerializer,
+    ClienteSerializer,
+    TarifaSerializer,
+    VehiculoSerializer,
+    ConductorSerializer,
+    ReservaOperativaSerializer,
+    UsuarioSerializer,
 )
+
+User = get_user_model()
 
 
 # --- 0. MENÚ PRINCIPAL (DASHBOARD NATIVO DJANGO) ---
@@ -172,7 +175,7 @@ def editar_operacion(request, pk):
             return redirect('lista_reservas')
     else:
         form = AsignarReservaForm(instance=operacion)
-    
+
     return render(request, 'WLA/asignar_reserva_form.html', {
         'form': form,
         'operacion': operacion
@@ -251,6 +254,51 @@ class ReservaOperativaViewSet(viewsets.ModelViewSet):
     queryset = ReservaOperativa.objects.select_related('solicitud', 'conductor', 'vehiculo').all().order_by('-id')
     serializer_class = ReservaOperativaSerializer
     permission_classes = [AllowAny]
+
+class UsuarioViewSet(viewsets.ModelViewSet):
+    queryset = User.objects.prefetch_related('groups').all().order_by('-is_superuser', '-is_staff', 'username')
+    serializer_class = UsuarioSerializer
+    permission_classes = [AllowAny]
+
+    def _es_admin(self, user):
+        group_names = {g.name for g in user.groups.all()}
+        return (
+            user.is_superuser
+            or 'Administrador' in group_names
+            or (user.is_staff and 'Operador' not in group_names)
+        )
+
+    def _es_ultimo_admin_activo(self, instance):
+        if not instance.is_active or not self._es_admin(instance):
+            return False
+        otros_activos = User.objects.filter(is_active=True).exclude(pk=instance.pk).prefetch_related('groups')
+        return not any(self._es_admin(u) for u in otros_activos)
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        nuevo_rol = request.data.get('role')
+        nuevo_activo = request.data.get('is_active')
+
+        pierde_rol_admin = nuevo_rol == 'operator'
+        se_desactiva = (
+            'is_active' in request.data
+            and (nuevo_activo is False or str(nuevo_activo).lower() == 'false')
+        )
+        if (pierde_rol_admin or se_desactiva) and self._es_ultimo_admin_activo(instance):
+            return Response(
+                {'error': 'No puedes quitar privilegios ni desactivar al último administrador activo.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if self._es_ultimo_admin_activo(instance):
+            return Response(
+                {'error': 'No puedes eliminar al último administrador activo.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
 
 
 # --- API ENDPOINTS PARA REACT ---
@@ -434,7 +482,7 @@ def login_api(request):
     username = request.data.get('username')
     password = request.data.get('password')
     user = authenticate(username=username, password=password)
-    
+
     if user is not None and user.is_active:
         es_admin = (
             user.is_superuser
@@ -451,7 +499,7 @@ def login_api(request):
             'is_staff': user.is_staff,
             'role': role
         }, status=status.HTTP_200_OK)
-    
+
     return Response({'error': 'Credenciales corporativas inválidas.'}, status=status.HTTP_401_UNAUTHORIZED)
 
 
