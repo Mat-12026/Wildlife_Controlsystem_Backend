@@ -26,10 +26,13 @@ SECRET_KEY = config('SECRET_KEY')
 # En Render la variable de entorno RENDER existe automáticamente (DEBUG=False); en local queda en True
 DEBUG = config('DEBUG', default=('RENDER' not in os.environ), cast=bool)
 
-ALLOWED_HOSTS = ['192.168.56.1', 'localhost', '127.0.0.1', '.onrender.com']
 RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
-if RENDER_EXTERNAL_HOSTNAME:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+if 'RENDER' in os.environ and RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS = [RENDER_EXTERNAL_HOSTNAME]
+elif 'RENDER' in os.environ:
+    ALLOWED_HOSTS = ['.onrender.com']
+else:
+    ALLOWED_HOSTS = ['192.168.56.1', 'localhost', '127.0.0.1', '.onrender.com']
 
 
 # Application definition
@@ -41,8 +44,9 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'rest_framework',   # Django REST Framework
-    'corsheaders',      # Permite las conexiones con React
+    'rest_framework',             # Django REST Framework
+    'rest_framework.authtoken',   # Tokens verificables en servidor (ISO 27001 A.8.5)
+    'corsheaders',                # Permite las conexiones con React
     'WLA',
 ]
 
@@ -156,7 +160,31 @@ MAILERS = {
 }
 
 
+# Django REST Framework: Autenticación, permisos por defecto y throttling (ISO 27001 A.5.15 / A.8.5)
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '60/min',
+        'user': '180/min',
+        'login': '5/min',
+        'public_booking': '10/min',
+    },
+    'NUM_PROXIES': 1,
+}
+
+
 # CORS y Seguridad (Vercel + Local + Render)
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:3000',
     'http://localhost:5173',
@@ -171,6 +199,48 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 CORS_ALLOW_HEADERS = list(default_headers)
+
+# Cabeceras y cookies de seguridad (ISO 27001 A.8.9 / A.8.24)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+REFERRER_POLICY = 'same-origin'
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
+
+# Registro de eventos de seguridad hacia consola / Render Logs (ISO 27001 A.8.15)
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'security': {
+            'format': '[%(asctime)s] %(levelname)s %(name)s: %(message)s',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'security',
+        },
+    },
+    'loggers': {
+        'wla.security': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'menu_principal'

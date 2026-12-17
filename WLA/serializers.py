@@ -1,18 +1,48 @@
+import os
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.uploadedfile import UploadedFile
 from rest_framework import serializers
 
 from .models import SolicitudReserva, ReservaOperativa, Cliente, Tarifa, Vehiculo, Conductor
 
 User = get_user_model()
 
+ALLOWED_DOC_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.pdf'}
+ALLOWED_DOC_CONTENT_TYPES = {'image/jpeg', 'image/jpg', 'image/png', 'application/pdf'}
+MAX_DOC_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+
 
 class ClienteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Cliente
         fields = '__all__'
+
+    def validate_edad(self, value):
+        if value is not None and (value < 0 or value > 120):
+            raise serializers.ValidationError('La edad debe estar entre 0 y 120 años.')
+        return value
+
+    def validate_foto_documento(self, value):
+        if isinstance(value, UploadedFile):
+            ext = os.path.splitext(value.name)[1].lower()
+            if ext not in ALLOWED_DOC_EXTENSIONS:
+                raise serializers.ValidationError(
+                    'Formato de documento no permitido. Usa JPG, PNG o PDF.'
+                )
+            content_type = (getattr(value, 'content_type', '') or '').lower()
+            if content_type and content_type not in ALLOWED_DOC_CONTENT_TYPES:
+                raise serializers.ValidationError(
+                    'Tipo MIME de archivo no permitido. Usa JPG, PNG o PDF.'
+                )
+            if value.size > MAX_DOC_SIZE_BYTES:
+                raise serializers.ValidationError(
+                    'El documento supera el tamaño máximo permitido (5 MB).'
+                )
+        return value
 
 
 class SolicitudReservaSerializer(serializers.ModelSerializer):
@@ -21,6 +51,16 @@ class SolicitudReservaSerializer(serializers.ModelSerializer):
     class Meta:
         model = SolicitudReserva
         fields = '__all__'
+
+    def validate_cantidad_pasajeros(self, value):
+        if value is None or value < 1 or value > 46:
+            raise serializers.ValidationError('La cantidad de pasajeros debe estar entre 1 y 46.')
+        return value
+
+    def validate_costo_total(self, value):
+        if value is None or value < 0:
+            raise serializers.ValidationError('El costo total no puede ser negativo.')
+        return value
 
     def create(self, validated_data):
         solicitud = SolicitudReserva.objects.create(**validated_data)

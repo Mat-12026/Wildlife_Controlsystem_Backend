@@ -20,6 +20,7 @@ urlpatterns = [
     path('api/clientes/nuevo/', views.registrar_cliente, name='api_registrar_cliente'),
     path('api/reservas/crear/', views.crear_reserva_api, name='api_crear_reserva'),
     path('api/login/', views.login_api, name='api_login'),
+    path('api/logout/', views.logout_api, name='api_logout'),
     path('api/dashboard/reservas/', views.dashboard_reservas_api, name='api_dashboard_reservas'),
     path('api/dashboard/vehiculos/', views.dashboard_vehiculos_api, name='api_dashboard_vehiculos'),
     path('api/dashboard/conductores/', views.dashboard_conductores_api, name='api_dashboard_conductores'),
